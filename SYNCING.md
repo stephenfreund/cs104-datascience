@@ -12,7 +12,7 @@ release knows what to keep. The plan behind the fork is `docs/foundation-plan.md
 | --- | --- |
 | Upstream merged | `master` at `8717257` (0.18.1, January 2026) |
 | Old CS104 fork merged | `cs104williams/cs104-datascience` `master` (57 commits, the last in July 2026) |
-| Fork version | 1.0.0, the fork's own numbering (`datascience/version.py`) |
+| Fork version | 1.0.1, the fork's own numbering (`datascience/version.py`); 1.0.1 adds `_distinguish` |
 | Python | 3.12 and 3.13 |
 
 ## How to sync

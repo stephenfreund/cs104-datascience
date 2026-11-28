@@ -13,7 +13,7 @@ notebooks still say `from datascience import *`, and it marks itself with
 Install it from GitHub; `pip install datascience` installs Berkeley's library instead.
 
 ```
-pip install "datascience @ git+https://github.com/stephenfreund/cs104-datascience@v1.0.0"
+pip install "datascience @ git+https://github.com/stephenfreund/cs104-datascience@v1.0.1"
 ```
 
 It needs Python 3.12 or later.
