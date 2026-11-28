@@ -219,3 +219,63 @@ def test_a_test_of_the_wrong_kind(penguins):
     assert str(error.value) == ("Column 'body_mass' can't be compared with that. Check whether it "
                                 "holds numbers or text, and that your test uses the same kind.")
     assert isinstance(error.value, TypeError)
+
+
+# ---------------------------------------------------------------- adding columns and rows
+
+
+PAIRS = ("with_columns needs a label and then its values, for each column: "
+         "with_columns('a', make_array(1, 2), 'b', make_array(3, 4)).")
+
+
+@pytest.mark.parametrize('mistake', [
+    lambda t: t.with_columns('mass'),
+    lambda t: t.with_columns('ab'),  # used to make column 'a' holding 'b'
+    lambda t: t.with_columns('mass', make_array(1, 2, 3, 4), 'year'),
+])
+def test_with_columns_needs_a_label_and_values_for_each(penguins, mistake):
+    with pytest.raises(LibraryError) as error:
+        mistake(penguins)
+    assert str(error.value) == PAIRS
+    assert isinstance(error.value, ValueError)
+
+
+@pytest.mark.parametrize('method', ['with_columns', 'with_column', 'append_column'])
+def test_a_label_must_come_first(penguins, method):
+    with pytest.raises(LibraryError) as error:
+        getattr(penguins, method)(5, make_array(1, 2, 3, 4))
+    assert str(error.value) == (f"{method} takes a label and then its values, but 5 is where a label "
+                                "should be. Put each column's name, in quotes, before its values.")
+    assert isinstance(error.value, ValueError)
+
+
+@pytest.mark.parametrize('method', ['with_columns', 'with_column', 'append_column'])
+def test_a_column_needs_a_value_for_each_row(penguins, method):
+    with pytest.raises(LibraryError) as error:
+        getattr(penguins, method)('year', make_array(2007, 2008))
+    assert str(error.value) == "Column 'year' has 2 values, but this table has 4 rows. They need to match."
+
+
+def test_the_ways_of_adding_columns_still_work(penguins):
+    assert penguins.with_columns('a', 1, 'b', make_array(1, 2, 3, 4)).num_columns == 5
+    assert penguins.with_columns({'a': make_array(1, 2, 3, 4)}).num_columns == 4
+    assert penguins.with_columns([('a', 1), ('b', 2)]).num_columns == 5
+    assert penguins.with_columns().num_columns == 3
+    assert Table().with_columns('a', make_array(1, 2)).num_rows == 2
+
+
+@pytest.mark.parametrize('method', ['with_row', 'append'])
+def test_a_row_needs_a_value_for_each_column(penguins, method):
+    with pytest.raises(LibraryError) as error:
+        getattr(penguins, method)(make_array('Gentoo', 5000))
+    assert str(error.value) == (f"{method} needs one value for each of the 3 columns "
+                                "(species, island, body_mass), but got 2.")
+    assert isinstance(error.value, ValueError)
+    with pytest.raises(LibraryError, match="but got 1"):
+        getattr(penguins, method)('Gentoo')
+
+
+def test_adding_rows_still_works(penguins):
+    assert penguins.with_row(make_array('Gentoo', 'Biscoe', 5200)).num_rows == 5
+    assert penguins.with_rows([('Gentoo', 'Biscoe', 5200), ('Adelie', 'Dream', 3600)]).num_rows == 6
+    assert Table(make_array('rule')).with_row(['always ham']).num_rows == 1

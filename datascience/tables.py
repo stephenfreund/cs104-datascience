@@ -947,8 +947,7 @@ class Table(collections.abc.MutableMapping):
             columns = list(t.select(self.labels)._columns.values())
             n = t.num_rows
         else:
-            if (len(list(row_or_table)) != self.num_columns):
-                raise Exception('Row should have '+ str(self.num_columns) + " columns")
+            _check_row(self, row_or_table, 'append')
             columns, n = [[value] for value in row_or_table], 1
         for i, column in enumerate(self._columns):
             if self.num_rows:
@@ -1010,17 +1009,15 @@ class Table(collections.abc.MutableMapping):
         >>> table.append_column(123, make_array(1, 2, 3, 4))
         Traceback (most recent call last):
             ...
-        ValueError: The column label must be a string, but a int was given
+        datascience.errors.LibraryError: append_column takes a label and then its values, but 123 is where a label should be. Put each column's name, in quotes, before its values.
         >>> table.append_column('bad_col', [1, 2])
         Traceback (most recent call last):
             ...
-        ValueError: Column length mismatch. New column does not have the same number of rows as table.
+        datascience.errors.LibraryError: Column 'bad_col' has 2 values, but this table has 4 rows. They need to match.
         """
         # TODO(sam): Allow append_column to take in a another table, copying
         # over formatter as needed.
-        if not isinstance(label, str):
-            raise ValueError('The column label must be a string, but a '
-                '{} was given'.format(label.__class__.__name__))
+        _check_new_column(self, label, values, 'append_column')
 
         if not isinstance(values, np.ndarray):
             # Coerce a single value to a sequence
@@ -1034,8 +1031,7 @@ class Table(collections.abc.MutableMapping):
                 values = np.array(tuple(values))
 
         if self.num_rows != 0 and len(values) != self.num_rows:
-            raise ValueError('Column length mismatch. New column does not have '
-                             'the same number of rows as table.')
+            raise _column_length_error(label, len(values), self.num_rows)
         else:
             self._num_rows = len(values)
 
@@ -2466,6 +2462,7 @@ class Table(collections.abc.MutableMapping):
         c      | 2     | 3
         d      | 4     | 2
         """
+        _check_row(self, row, 'with_row')
         self = self.copy()
         self.append(row)
         return self
@@ -2536,15 +2533,16 @@ class Table(collections.abc.MutableMapping):
         >>> alphabet.with_column(1, make_array(1, 2))
         Traceback (most recent call last):
             ...
-        ValueError: The column label must be a string, but a int was given
+        datascience.errors.LibraryError: with_column takes a label and then its values, but 1 is where a label should be. Put each column's name, in quotes, before its values.
         >>> alphabet.with_column('bad_col', make_array(1))
         Traceback (most recent call last):
             ...
-        ValueError: Column length mismatch. New column does not have the same number of rows as table.
+        datascience.errors.LibraryError: Column 'bad_col' has 1 values, but this table has 2 rows. They need to match.
         """
         # Ensure that if with_column is called instead of with_columns;
         # no error is raised.
 
+        _check_new_column(self, label, values, 'with_column')
         new_table = self.copy()
         if formatter == {}:
             formatter = None
@@ -2608,17 +2606,19 @@ class Table(collections.abc.MutableMapping):
         >>> players.with_columns(2, make_array('$600,000', '$20,000,000'))
         Traceback (most recent call last):
             ...
-        ValueError: The column label must be a string, but a int was given
+        datascience.errors.LibraryError: with_columns takes a label and then its values, but 2 is where a label should be. Put each column's name, in quotes, before its values.
         >>> players.with_columns('salaries', make_array('$600,000'))
         Traceback (most recent call last):
             ...
-        ValueError: Column length mismatch. New column does not have the same number of rows as table.
+        datascience.errors.LibraryError: Column 'salaries' has 1 values, but this table has 2 rows. They need to match.
         """
         if not isinstance(self, Table):
             raise TypeError('Use Table().with_columns() to create a new table, \
                 not Table.with_columns()')
         if len(labels_and_values) == 1:
             labels_and_values = labels_and_values[0]
+            if isinstance(labels_and_values, str):
+                raise _with_columns_needs_pairs()
         if isinstance(labels_and_values, collections.abc.Mapping):
             labels_and_values = list(labels_and_values.items())
         if not isinstance(labels_and_values, collections.abc.Sequence):
@@ -2630,9 +2630,11 @@ class Table(collections.abc.MutableMapping):
             for pair in labels_and_values:
                 assert len(pair) == 2, 'incorrect columns format'
             labels_and_values = [x for pair in labels_and_values for x in pair]
-        assert len(labels_and_values) % 2 == 0, 'Even length sequence required'
+        if len(labels_and_values) % 2:
+            raise _with_columns_needs_pairs()
         for i in range(0, len(labels_and_values), 2):
             label, values = labels_and_values[i], labels_and_values[i+1]
+            _check_new_column(self, label, values, 'with_columns')
             self = self.with_column(label, values, formatter)
         return self
 
@@ -4133,6 +4135,38 @@ def _check_can_match(label, values, value):
         _errors._mistake(
             f"Column '{label}' holds text, but {value} is a number. "
             f"Write it in quotes: where('{label}', '{value}').", level)
+
+
+def _with_columns_needs_pairs():
+    return _errors._error(
+        "with_columns needs a label and then its values, for each column: "
+        "with_columns('a', make_array(1, 2), 'b', make_array(3, 4)).", ValueError)
+
+
+def _check_new_column(table, label, values, method):
+    """Explain a column that can't be added: a label that isn't text, or the wrong number of values."""
+    if not isinstance(label, str):
+        raise _errors._error(
+            f"{method} takes a label and then its values, but {label!r} is where a "
+            "label should be. Put each column's name, in quotes, before its values.", ValueError)
+    if (_util.is_non_string_iterable(values) and hasattr(values, '__len__')
+            and table.num_rows != 0 and len(values) != table.num_rows):
+        raise _column_length_error(label, len(values), table.num_rows)
+
+
+def _column_length_error(label, count, rows):
+    return _errors._error(
+        f"Column '{label}' has {count} values, but this table has {rows} rows. They need to match.",
+        ValueError)
+
+
+def _check_row(table, row, method):
+    """Explain a row with the wrong number of values."""
+    count = 1 if isinstance(row, str) else len(list(row))
+    if table.num_columns and count != table.num_columns:
+        raise _errors._error(
+            f"{method} needs one value for each of the {table.num_columns} columns "
+            f"({', '.join(table.labels)}), but got {count}.", ValueError)
 
 
 class _Count(int):
