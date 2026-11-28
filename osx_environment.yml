@@ -52,7 +52,6 @@ dependencies:
   - nbconvert
   - nbformat
   - nbsphinx
-  - plotly
   - pygments
   - snowballstemmer
   - sphinx
