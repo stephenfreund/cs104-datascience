@@ -3205,8 +3205,8 @@ class Table(collections.abc.MutableMapping):
             >>> type(table)
             <class 'datascience.tables.Table'>
 
-            >>> type(table_df)
-            <class 'pandas.core.frame.DataFrame'>
+            >>> isinstance(table_df, pandas.DataFrame)
+            True
 
         """
         return pandas.DataFrame(self._columns)
@@ -3931,7 +3931,7 @@ class Table(collections.abc.MutableMapping):
                     .format(col))
 
         columns = self._columns.copy()
-        vargs['labels'] = columns.keys()
+        vargs['tick_labels'] = list(columns.keys())
         values = list(columns.values())
         plt.boxplot(values, **vargs)
 

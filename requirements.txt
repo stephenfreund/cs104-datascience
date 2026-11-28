@@ -1,6 +1,6 @@
 folium>=0.9.1
 setuptools
-matplotlib>=3.0.0
+matplotlib>=3.9.0
 pandas
 scipy
 numpy
