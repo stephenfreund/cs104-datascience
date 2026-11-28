@@ -12,7 +12,7 @@ release knows what to keep. The plan behind the fork is `docs/foundation-plan.md
 | --- | --- |
 | Upstream merged | `master` at `8717257` (0.18.1, January 2026) |
 | Old CS104 fork merged | `cs104williams/cs104-datascience` `master` (57 commits, the last in July 2026) |
-| Fork version | 1.0.3, the fork's own numbering (`datascience/version.py`); 1.0.1 adds `_distinguish`, 1.0.2 keeps vertical x labels from widening the axis, 1.0.3 hatches in a light tint |
+| Fork version | 1.0.3, the fork's own numbering (`datascience/version.py`); 1.0.1 adds `_distinguish`, 1.0.2 keeps vertical x labels from widening the axis, 1.0.3 hatches in a light tint, 1.0.4 turns it off by default |
 | Python | 3.12 and 3.13 |
 
 ## How to sync
@@ -61,7 +61,8 @@ Once a year, in early summer:
   `default_hist_options`. Upstream's later contrast fix to `chart_colors` (`60d8505c`) does not
   apply.
 - **`boxplot` passes `tick_labels`**, since matplotlib 3.11 removed `labels`.
-- **Not color alone** (`_distinguish`, from thinkai): when `plot`, `barh`, `scatter`, or `hist`
+- **Not color alone** (`_distinguish`, from thinkai), **off for now** (`distinguish_series(True)` turns
+  it on): when `plot`, `barh`, `scatter`, or `hist`
   draws several series, each also differs by line style, hatching, or marker, legend included.
   Hatching is drawn in a light tint of each bar's own color, with white outlines, so overlapping
   bars (a histogram of several groups) stay clean (`_tint`, matplotlib's `set_hatchcolor`).
