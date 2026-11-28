@@ -12,7 +12,7 @@ release knows what to keep. The plan behind the fork is `docs/foundation-plan.md
 | --- | --- |
 | Upstream merged | `master` at `8717257` (0.18.1, January 2026) |
 | Old CS104 fork merged | `cs104williams/cs104-datascience` `master` (57 commits, the last in July 2026) |
-| Fork version | 1.0.1, the fork's own numbering (`datascience/version.py`); 1.0.1 adds `_distinguish` |
+| Fork version | 1.0.2, the fork's own numbering (`datascience/version.py`); 1.0.1 adds `_distinguish`, 1.0.2 keeps vertical x labels from widening the axis |
 | Python | 3.12 and 3.13 |
 
 ## How to sync
@@ -50,6 +50,8 @@ Once a year, in early summer:
     `**kwargs`), `bin_column=`, `counts=`, `rug=`, `side_by_side=`, or `labels=`.
   - Keywords naming an axis property (`title`, `xlabel`, `xlim`, `xscale`, `ylabel`, `ylim`,
     `yscale`, `clip_on`) set it; the rest go to matplotlib.
+- **Long x labels turn vertical** (`_vertical_x`) using only the ticks in view, so the axis keeps
+  its limits; setting every tick widened it to show ticks beyond the data.
 - **Each returns a `Plot`**, and `Figure(nrows, ncols)` lays out several: `Plot` and `Figure` are
   context managers, with getters and setters for the title, labels, limits, scales, and x ticks, and
   annotations `line`, `interval`, `y_interval`, `dot`, and `square`.
