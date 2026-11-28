@@ -8,6 +8,7 @@ import base64
 import collections
 import collections.abc
 import copy
+import difflib
 import functools
 import inspect
 import io
@@ -24,6 +25,7 @@ import matplotlib.pyplot as plt
 import pandas
 import IPython
 
+import datascience.errors as _errors
 import datascience.formats as _formats
 import datascience.util as _util
 from datascience.util import make_array
@@ -430,11 +432,7 @@ class Table(collections.abc.MutableMapping):
         """
         if (isinstance(index_or_label, str)
                 and index_or_label not in self.labels):
-            raise ValueError(
-                'The column "{}" is not in the table. The table contains '
-                'these columns: {}'
-                .format(index_or_label, ', '.join(self.labels))
-            )
+            raise _no_such_column(index_or_label, self.labels)
         if (isinstance(index_or_label, int)
                 and not 0 <= index_or_label < len(self.labels)):
             raise ValueError(
@@ -542,7 +540,7 @@ class Table(collections.abc.MutableMapping):
         >>> t.apply(lambda x: x - 1, 'counts')
         Traceback (most recent call last):
             ...
-        ValueError: The column "counts" is not in the table. The table contains these columns: letter, count, points
+        datascience.errors.LibraryError: There's no column called 'counts'. Did you mean 'count'? Columns are: letter, count, points
 
         Whole rows are passed to the function if no columns are specified.
 
@@ -1074,8 +1072,7 @@ class Table(collections.abc.MutableMapping):
         old_to_new = dict(zip(column_label, new_label)) # maps old labels to new ones
         for label in column_label:
             if not (label in self.labels):
-                raise ValueError('Invalid labels. Column labels must '
-                'already exist in table in order to be replaced.')
+                raise _no_such_column(label, self.labels)
         rewrite = lambda s: old_to_new[s] if s in old_to_new else s
         columns = [(rewrite(s), c) for s, c in self._columns.items()]
         self._columns = collections.OrderedDict(columns)
@@ -1341,6 +1338,9 @@ class Table(collections.abc.MutableMapping):
         veggie burger | 582
         """
         exclude = _varargs_labels_as_list(column_or_columns)
+        for label in exclude:
+            if isinstance(label, str) and label not in self.labels:
+                raise _no_such_column(label, self.labels)
         return self.select([c for (i, c) in enumerate(self.labels)
                             if i not in exclude and c not in exclude])
 
@@ -2226,7 +2226,7 @@ class Table(collections.abc.MutableMapping):
         elif isinstance(c, numbers.Integral):
             return self[c]
         elif isinstance(c, str):
-            raise ValueError('label "{}" not in labels {}'.format(c, self.labels))
+            raise _no_such_column(c, self.labels)
         else:
             assert len(c) == self.num_rows, 'column length mismatch'
             return c
@@ -2648,7 +2648,7 @@ class Table(collections.abc.MutableMapping):
         ...  make_array('column1', 'column2'))
         Traceback (most recent call last):
             ...
-        ValueError: Invalid labels. Column labels must already exist in table in order to be replaced.
+        datascience.errors.LibraryError: There's no column called 'number'. Columns are: letter, count
         """
         copy = self.copy()
         copy.relabel(label, new_label)
@@ -3953,6 +3953,8 @@ class Table(collections.abc.MutableMapping):
             """Return the item at an index or label."""
             if isinstance(index_or_label, numbers.Integral):
                 index = index_or_label
+            elif index_or_label not in self._table.labels:
+                raise _no_such_column(index_or_label, self._table.labels, "This row has")
             else:
                 index = self._table.column_index(index_or_label)
             return self[index]
@@ -4017,6 +4019,10 @@ class Table(collections.abc.MutableMapping):
             if isinstance(i, slice):
                 return (self[j] for j in range(*i.indices(len(self))))
 
+            count = self._table.num_rows
+            if isinstance(i, numbers.Integral) and not -count <= i < count:
+                raise _errors._error(f"There's no row {i}. This table has {count} rows.", IndexError)
+
             labels = tuple(self._table.labels)
             if labels != self._labels:
                 self._labels = labels
@@ -4057,6 +4063,15 @@ class Table(collections.abc.MutableMapping):
 
             """
             return '{0}({1})'.format(type(self).__name__, repr(self._table))
+
+
+def _no_such_column(label, labels, owner="There's"):
+    """The error for a column name that isn't in the table, suggesting a close one."""
+    names = [str(l) for l in labels]
+    close = difflib.get_close_matches(str(label), names, n=1)
+    hint = f" Did you mean '{close[0]}'?" if close else ""
+    where = "There's no column" if owner == "There's" else f"{owner} no column"
+    return _errors._error(f"{where} called '{label}'.{hint} Columns are: {', '.join(names)}", ValueError)
 
 
 def _is_array_integer(arr):
@@ -4265,7 +4280,7 @@ class _RowTaker(_RowSelector):
         >>> grades.take(10)
         Traceback (most recent call last):
             ...
-        IndexError: index 10 is out of bounds for axis 0 with size 6
+        datascience.errors.LibraryError: There's no row 10. This table has 6 rows.
         """
         if isinstance(row_indices_or_slice, collections.abc.Iterable):
             columns = [np.take(column, row_indices_or_slice, axis=0)

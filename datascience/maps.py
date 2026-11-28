@@ -979,7 +979,7 @@ def get_coordinates(table, replace_columns=False, remove_nans=False):
     table = table.with_columns("lat", lat, "lon", lon)
     table = table.drop(index_name)
     if replace_columns:
-        table = table.drop(["county", "city", "zip code", "state"])
+        table = table.drop([label for label in ["county", "city", "zip code", "state"] if label in table.labels])
     if remove_nans: 
         table = table.where("lat", are.below(float("inf"))) # NaNs are not considered to be smaller than infinity
     return table
