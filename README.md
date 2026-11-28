@@ -1,6 +1,6 @@
 # datascience: the CS104 fork
 
-[![Tests](https://github.com/stephenfreund/cs104-datascience/actions/workflows/tests.yml/badge.svg?branch=foundation)](https://github.com/stephenfreund/cs104-datascience/actions/workflows/tests.yml)
+[![Tests](https://github.com/stephenfreund/cs104-datascience/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/stephenfreund/cs104-datascience/actions/workflows/tests.yml)
 
 This is the fork of Berkeley's [datascience](https://github.com/data-8/datascience) library used
 by CSCI 104 (Data Science and Computing for All) at Williams College and by
