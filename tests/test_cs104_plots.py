@@ -240,6 +240,29 @@ def test_after_figure_plots_get_new_axes(prices):
     assert outside.ax is not inside.ax
 
 
+def test_figure_context_gives_the_figure(prices):
+    with Figure(1, 2) as fig:
+        prices.plot("days", "price")
+    assert isinstance(fig, Figure)
+    assert len(fig.axes()) == 2
+
+
+def test_figures_compare_by_their_matplotlib_figure():
+    fig = Figure(1, 1)
+    same = Figure.__new__(Figure)
+    same.fig = fig.fig
+    assert fig == same
+    assert fig != Figure(1, 1)
+    assert hash(fig) == hash(same)
+
+
+def test_plots_in_a_figure_use_its_layout_engine(prices):
+    fig = Figure(1, 2)
+    with fig:
+        prices.plot("days", "price")
+    assert fig.fig.get_layout_engine().__class__.__name__ == "TightLayoutEngine"
+
+
 def test_figure_html_is_a_png(prices):
     fig = Figure(1, 2)
     with fig:
@@ -403,6 +426,12 @@ def test_take_clean_several_columns(messy):
 def test_take_clean_int_rejects_fractions():
     t = Table().with_column("n", make_array("1", "2.5", "3"))
     assert list(t.take_clean("n", int).column("n")) == [1, 3]
+
+
+def test_take_clean_of_no_columns_keeps_every_row(messy):
+    assert messy.take_clean().num_rows == messy.num_rows
+    assert messy.take_messy().num_rows == 0
+    assert messy.take_messy().labels == messy.labels
 
 
 def test_take_clean_needs_pairs(messy):

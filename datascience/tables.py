@@ -2825,7 +2825,7 @@ class Table(collections.abc.MutableMapping):
         if not isinstance(labels_and_types, collections.abc.Sequence):
             labels_and_types = list(labels_and_types)
         if not labels_and_types:
-            return self
+            return self.copy(), Table(self.labels)
         first = labels_and_types[0]
 
         if not isinstance(first, str) and hasattr(first, '__iter__'):
@@ -3454,7 +3454,7 @@ class Table(collections.abc.MutableMapping):
         else:
             ax = _ax_stack.pop()
             # so legends don't overlap adjacent if we are being given an axis...
-            ax.get_figure().set_tight_layout(True)
+            ax.get_figure().set_layout_engine('tight')
         ax.clear()
         
         axis_options, plot_options = self._split_kwargs([self.axis_properties], all_kwargs)
@@ -4413,6 +4413,7 @@ class Figure(DisplayObject):
         global _ax_stack
         self.old_stack = _ax_stack
         _ax_stack = _ax_stack + list(reversed(self._axes))
+        return self
         
     def __exit__(self ,type, value, traceback):
         """
@@ -4432,7 +4433,7 @@ class Figure(DisplayObject):
         _ax_stack = self.old_stack
         
     def __eq__(self, other): 
-        if not isinstance(other, Plot):
+        if not isinstance(other, Figure):
             # don't attempt to compare against unrelated types
             return NotImplemented
 
