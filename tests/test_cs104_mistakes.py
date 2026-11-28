@@ -99,3 +99,63 @@ def test_a_course_package_gets_its_own_class(penguins):
     with pytest.raises(CourseError) as error:
         penguins.column('spcies')
     assert isinstance(error.value, ValueError)
+
+
+# ---------------------------------------------------------------- names a Table doesn't have
+
+
+@pytest.mark.parametrize('name,pointer', [
+    ('head', "To see the first rows, use .show(5). To keep them, use .take(np.arange(5))."),
+    ('filter', "To keep some rows, use .where('column', value)."),
+    ('rename', "To rename a column, use .relabeled('old', 'new')."),
+    ('shape', "Use .num_rows and .num_columns."),
+    ('size', "Use .num_rows and .num_columns."),
+])
+def test_a_guessed_name_points_to_the_right_one(penguins, name, pointer):
+    with pytest.raises(LibraryError) as error:
+        getattr(penguins, name)
+    assert str(error.value) == f"Table has no .{name}. {pointer}"
+    assert isinstance(error.value, AttributeError)
+    assert not hasattr(penguins, name)
+
+
+def test_a_misspelled_method_suggests_a_close_one(penguins):
+    with pytest.raises(LibraryError) as error:
+        penguins.slect('species')
+    assert str(error.value) == "Table has nothing called .slect. Did you mean .select?"
+    with pytest.raises(LibraryError) as error:
+        penguins.zzzzz
+    assert str(error.value) == "Table has nothing called .zzzzz."
+
+
+def test_names_that_are_real_in_this_library_still_work(penguins):
+    assert len(penguins.columns) == 3
+    assert penguins.with_column('n', make_array(1, 2, 3, 4)).num_columns == 4
+    penguins.append(('Gentoo', 'Biscoe', 5200))
+    assert penguins.num_rows == 5
+
+
+def test_private_names_are_plain_attribute_errors(penguins):
+    with pytest.raises(AttributeError) as error:
+        penguins._nothing
+    assert not isinstance(error.value, LibraryError)
+
+
+def test_num_rows_called_like_a_function(penguins):
+    with pytest.raises(LibraryError) as error:
+        penguins.num_rows()
+    assert str(error.value) == "num_rows is a number, not a function. Write table.num_rows without the parentheses."
+    assert isinstance(error.value, TypeError)
+    with pytest.raises(LibraryError, match="num_columns is a number"):
+        penguins.num_columns()
+
+
+def test_num_rows_is_still_a_number(penguins):
+    import copy
+    import pickle
+
+    rows = penguins.num_rows
+    assert rows == 4 and rows / 2 == 2 and list(np.arange(rows))[-1] == 3
+    assert repr(rows) == "4" and str(rows) == "4"
+    assert type(pickle.loads(pickle.dumps(rows))) is int
+    assert copy.deepcopy(rows) == 4

@@ -302,6 +302,29 @@ class Table(collections.abc.MutableMapping):
     def __iter__(self):
         return iter(self.labels)
 
+    # Names carried over from spreadsheets and other libraries, and what to use instead.
+    _instead = {
+        "head": "To see the first rows, use .show(5). To keep them, use .take(np.arange(5)).",
+        "filter": "To keep some rows, use .where('column', value).",
+        "rename": "To rename a column, use .relabeled('old', 'new').",
+        "shape": "Use .num_rows and .num_columns.",
+        "size": "Use .num_rows and .num_columns.",
+    }
+
+    def __getattr__(self, name):
+        """Explain a name a Table doesn't have, suggesting what to use instead."""
+        if name.startswith("_"):
+            raise AttributeError(name)
+        kind = type(self).__name__
+        for owner in type(self).__mro__:
+            pointer = vars(owner).get("_instead", {}).get(name)
+            if pointer:
+                raise _errors._error(f"{kind} has no .{name}. {pointer}", AttributeError)
+        names = [n for n in dir(type(self)) if not n.startswith("_")]
+        close = difflib.get_close_matches(name, names, n=1)
+        hint = f" Did you mean .{close[0]}?" if close else ""
+        raise _errors._error(f"{kind} has nothing called .{name}.{hint}", AttributeError)
+
     ####################
     # Accessing Values #
     ####################
@@ -324,7 +347,7 @@ class Table(collections.abc.MutableMapping):
         >>> t.num_rows
         4
         """
-        return self._num_rows
+        return _Count(self._num_rows, "num_rows")
 
     @property
     def rows(self):
@@ -382,7 +405,7 @@ class Table(collections.abc.MutableMapping):
     @property
     def num_columns(self):
         """Number of columns."""
-        return len(self.labels)
+        return _Count(len(self.labels), "num_columns")
 
     @property
     def columns(self):
@@ -4063,6 +4086,23 @@ class Table(collections.abc.MutableMapping):
 
             """
             return '{0}({1})'.format(type(self).__name__, repr(self._table))
+
+
+class _Count(int):
+    """A whole number that explains itself when it's called like a function: t.num_rows()."""
+
+    def __new__(cls, value, name="num_rows"):
+        count = super().__new__(cls, value)
+        count._name = name
+        return count
+
+    def __reduce__(self):
+        return (int, (int(self),))
+
+    def __call__(self, *args, **kwargs):
+        raise _errors._error(
+            f"{self._name} is a number, not a function. Write table.{self._name} without the parentheses.",
+            TypeError)
 
 
 def _no_such_column(label, labels, owner="There's"):
