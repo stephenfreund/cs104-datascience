@@ -325,7 +325,19 @@ def test_y_interval_takes_an_array(points):
     assert (list(line.get_xdata()), list(line.get_ydata())) == ([2, 2], [5, 9])
 
 
-@pytest.mark.xfail(strict=True, reason="Bug in the fork: y_interval takes one y, so y_interval(low, high) passes high as x")
+def test_y_interval_takes_an_array_then_x(points):
+    # As Lab 9 and Lecture 29 call it: plot.y_interval(left_right, x)
+    p = points.scatter("x", "y").y_interval(make_array(5, 9), 2)
+    (line,) = p.ax.get_lines()
+    assert (list(line.get_xdata()), list(line.get_ydata())) == ([2, 2], [5, 9])
+
+
+def test_y_interval_needs_two_numbers(points):
+    p = points.scatter("x", "y")
+    with pytest.raises(ValueError):
+        p.y_interval(make_array(1, 2, 3))
+
+
 def test_y_interval_takes_two_numbers_as_documented(points):
     p = points.scatter("x", "y").y_interval(5, 9)
     (line,) = p.ax.get_lines()

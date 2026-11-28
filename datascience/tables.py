@@ -4743,7 +4743,7 @@ class Plot(DisplayObject):
         ax.plot(x, [y,y], **kws)
         return self
         
-    def y_interval(self, y, x = 0, color='yellow', width=8,  **kwargs):
+    def y_interval(self, *y, x = 0, color='yellow', width=8,  **kwargs):
         """
         Marks an interval on the y-axis with a yellow bar.  Call either `low` 
         and `high` values or with a `range` array containing those values.
@@ -4752,10 +4752,12 @@ class Plot(DisplayObject):
 
         plot.y_interval(low, high)
         plot.y_interval(range)
+        plot.y_interval(range, x)
         
         Additional arguments:
 
         - x: where on the x-axis the interval is placed.  The default is 0.
+          With a `range` array, it may also be given second, without `x=`.
 
         - color: the color of the intveral line.  See https://matplotlib.org/stable/gallery/color/named_colors.html
 
@@ -4778,7 +4780,9 @@ class Plot(DisplayObject):
         })
         kws.update(kwargs)
 
-        if len(y) == 1:
+        if len(y) == 2 and np.shape(y[0]) != ():
+            y, x = y[0], y[1]
+        elif len(y) == 1:
             y = y[0]
         if len(y) != 2:
             raise ValueError("you must provide two numbers to mark an interval")
