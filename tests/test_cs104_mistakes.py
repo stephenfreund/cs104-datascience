@@ -279,3 +279,89 @@ def test_adding_rows_still_works(penguins):
     assert penguins.with_row(make_array('Gentoo', 'Biscoe', 5200)).num_rows == 5
     assert penguins.with_rows([('Gentoo', 'Biscoe', 5200), ('Adelie', 'Dream', 3600)]).num_rows == 6
     assert Table(make_array('rule')).with_row(['always ham']).num_rows == 1
+
+
+# ---------------------------------------------------------------- take, sample, join, apply
+
+
+@pytest.mark.parametrize('positions,kind', [
+    ('x', ValueError),
+    (make_array(0, 9), IndexError),
+    (1.5, IndexError),
+])
+def test_take_needs_row_positions(penguins, positions, kind):
+    with pytest.raises(LibraryError) as error:
+        penguins.take(positions)
+    assert str(error.value) == "take needs row positions, from 0 up to 3: take(0) or take(np.arange(5))."
+    assert isinstance(error.value, kind)
+
+
+def test_take_of_one_row_past_the_end_names_the_row(penguins):
+    with pytest.raises(LibraryError, match="There's no row 4. This table has 4 rows."):
+        penguins.take(4)
+
+
+def test_take_still_works(penguins):
+    assert penguins.take(0).num_rows == 1
+    assert penguins.take(make_array(0, 2)).column('body_mass').tolist() == [3750, 3800]
+    assert penguins.take[1:3].num_rows == 2
+    assert penguins.take(np.arange(2)).num_rows == 2
+
+
+def test_sample_counts_must_make_sense(penguins):
+    with pytest.raises(LibraryError) as error:
+        penguins.sample(-1)
+    assert str(error.value) == "Can't sample -1 rows."
+    assert isinstance(error.value, ValueError)
+    with pytest.raises(LibraryError) as error:
+        penguins.sample(5, with_replacement=False)
+    assert str(error.value) == "Can't take 5 different rows from a table with 4 rows."
+    assert penguins.sample(10).num_rows == 10
+    assert penguins.sample(4, with_replacement=False).num_rows == 4
+    assert penguins.shuffle().num_rows == 4
+
+
+def test_join_needs_a_second_table(penguins):
+    with pytest.raises(LibraryError) as error:
+        penguins.join('species', 5)
+    assert str(error.value) == "join needs a second Table, but got int."
+    assert isinstance(error.value, AttributeError)
+    sizes = Table().with_columns('species', make_array('Adelie', 'Gentoo'), 'size', make_array('small', 'big'))
+    assert penguins.join('species', sizes).num_rows == 3
+
+
+def test_apply_needs_a_function(penguins):
+    with pytest.raises(LibraryError) as error:
+        penguins.apply(5, 'body_mass')
+    assert str(error.value) == "apply needs a function, passed by name without parentheses: t.apply(my_function, 'a')."
+    assert isinstance(error.value, TypeError)
+
+
+def test_apply_with_the_wrong_number_of_columns(penguins):
+    def heavier(mass, other_mass):
+        return mass > other_mass
+
+    with pytest.raises(LibraryError) as error:
+        penguins.apply(heavier, 'body_mass')
+    assert str(error.value) == ("heavier takes 2 values, but you named 1 column: 'body_mass'. "
+                                "Name one column for each value it takes, in the same order.")
+    assert isinstance(error.value, TypeError)
+
+    def double(x):
+        return 2 * x
+
+    with pytest.raises(LibraryError, match=r"double takes 1 value, but you named 2 columns: 'body_mass', 'island'\."):
+        penguins.apply(double, 'body_mass', 'island')
+
+
+def test_apply_still_works(penguins):
+    assert penguins.apply(np.mean, 'body_mass').tolist() == [3750, 5000, 3800, 3500]
+    assert penguins.apply(lambda a, b: a + b, 'species', 'island')[0] == 'AdelieTorgersen'
+    assert penguins.apply(lambda row: row.item('body_mass') // 1000).tolist() == [3, 5, 3, 3]
+    years = penguins.with_columns('year', make_array(2007, 2008, 2009, 2009))
+    assert years.apply(max, 'body_mass', 'year').tolist() == [3750, 5000, 3800, 3500]
+
+    def total(*values):
+        return sum(values)
+
+    assert years.apply(total, 'body_mass', 'year')[0] == 5757

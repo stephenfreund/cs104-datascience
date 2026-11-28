@@ -559,7 +559,7 @@ class Table(collections.abc.MutableMapping):
         >>> t.apply(lambda x: x - 1, 'count', 'points')
         Traceback (most recent call last):
             ...
-        TypeError: <lambda>() takes 1 positional argument but 2 were given
+        datascience.errors.LibraryError: <lambda> takes 1 value, but you named 2 columns: 'count', 'points'. Name one column for each value it takes, in the same order.
         >>> t.apply(lambda x: x - 1, 'counts')
         Traceback (most recent call last):
             ...
@@ -570,6 +570,10 @@ class Table(collections.abc.MutableMapping):
         >>> t.apply(lambda row: row[1] * 2)
         array([18,  6,  6,  2])
         """
+        if not callable(fn):
+            raise _errors._error(
+                "apply needs a function, passed by name without parentheses: t.apply(my_function, 'a').",
+                TypeError)
         if not column_or_columns:
             return np.array([fn(row) for row in self.rows])
         else:
@@ -578,7 +582,9 @@ class Table(collections.abc.MutableMapping):
                 warnings.warn(
                    "column lists are deprecated; pass each as an argument", FutureWarning)
                 column_or_columns = column_or_columns[0]
-            rows = zip(*self.select(*column_or_columns).columns)
+            selected = self.select(*column_or_columns)
+            _check_takes(fn, selected.labels)
+            rows = zip(*selected.columns)
             return np.array([fn(*row) for row in rows])
 
     def first(self, label):
@@ -2075,6 +2081,8 @@ class Table(collections.abc.MutableMapping):
         1    | 10   | 6    | 6
         9    | 1    | 3    | 3
         """
+        if not isinstance(other, Table):
+            raise _errors._error(f"join needs a second Table, but got {type(other).__name__}.", AttributeError)
         if self.num_rows == 0 or other.num_rows == 0:
             return None
         if not other_label:
@@ -2354,6 +2362,10 @@ class Table(collections.abc.MutableMapping):
         n = self.num_rows
         if k is None:
             k = n
+        if k < 0:
+            raise _errors._error(f"Can't sample {k} rows.", ValueError)
+        if not with_replacement and k > n:
+            raise _errors._error(f"Can't take {k} different rows from a table with {n} rows.", ValueError)
         index = np.random.choice(n, k, replace=with_replacement, p=weights)
         columns = [[c[i] for i in index] for c in self.columns]
         sample = self._with_columns(columns)
@@ -4169,6 +4181,29 @@ def _check_row(table, row, method):
             f"({', '.join(table.labels)}), but got {count}.", ValueError)
 
 
+def _takes(function):
+    """The fewest and the most values a function accepts, or None if Python can't say."""
+    try:
+        parameters = list(inspect.signature(function).parameters.values())
+    except (TypeError, ValueError):
+        return None
+    if any(p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD, p.KEYWORD_ONLY) for p in parameters):
+        return None
+    return len([p for p in parameters if p.default is p.empty]), len(parameters)
+
+
+def _check_takes(function, labels):
+    """Explain a function given a different number of columns than it takes values."""
+    takes, count = _takes(function), len(labels)
+    if takes is not None and not takes[0] <= count <= takes[1]:
+        name = getattr(function, "__name__", "your function")
+        raise _errors._error(
+            f"{name} takes {takes[0]} value{'s' if takes[0] != 1 else ''}, but you named "
+            f"{count} column{'s' if count != 1 else ''}: "
+            f"{', '.join(repr(l) for l in labels)}. "
+            "Name one column for each value it takes, in the same order.", TypeError)
+
+
 class _Count(int):
     """A whole number that explains itself when it's called like a function: t.num_rows()."""
 
@@ -4403,12 +4438,20 @@ class _RowTaker(_RowSelector):
             ...
         datascience.errors.LibraryError: There's no row 10. This table has 6 rows.
         """
-        if isinstance(row_indices_or_slice, collections.abc.Iterable):
-            columns = [np.take(column, row_indices_or_slice, axis=0)
-                       for column in self._table._columns.values()]
-            return self._table._with_columns(columns)
+        try:
+            if isinstance(row_indices_or_slice, collections.abc.Iterable):
+                columns = [np.take(column, row_indices_or_slice, axis=0)
+                           for column in self._table._columns.values()]
+                return self._table._with_columns(columns)
 
-        rows = self._table.rows[row_indices_or_slice]
+            rows = self._table.rows[row_indices_or_slice]
+        except _errors.LibraryError:
+            raise
+        except (ValueError, TypeError, IndexError) as error:
+            kind = next(k for k in (IndexError, TypeError, ValueError) if isinstance(error, k))
+            raise _errors._error(
+                f"take needs row positions, from 0 up to {self._table.num_rows - 1}: take(0) or "
+                "take(np.arange(5)).", kind) from None
         if isinstance(rows, Table.Row):
             rows = [rows]
         return self._table._with_columns(zip(*rows))
