@@ -4415,8 +4415,12 @@ def _distinguish(ax):
 def _vertical_x(axis, ticks=None, max_width=5):
     """Switch labels to vertical if they are long."""
     if ticks is None:
-        ticks = axis.get_xticks()
-        
+        # Only the ticks in view: setting one outside would widen the axis to show it.
+        low, high = sorted(axis.get_xlim())
+        ticks = [tick for tick in axis.get_xticks() if low <= tick <= high]
+        if not ticks:
+            return
+
     ticks = np.round(ticks, max(max_width + 1, 10))
         
     if (np.array(ticks) == np.rint(ticks)).all():

@@ -483,3 +483,16 @@ def test_one_series_is_left_as_it_was(grouped):
     assert [line.get_linestyle() for line in grouped.plot("x", "y").ax.lines] == ["-"]
     shaded = grouped.hist("x", bins=make_array(0, 2, 4, 6), left_end=2, right_end=4)
     assert {patch.get_hatch() for patch in shaded.ax.patches} == {None}  # the shading too
+
+
+def test_long_x_labels_turn_vertical_without_widening_the_axis():
+    """Big numbers on the x-axis are labelled vertically, and the axis keeps its limits: no tick
+    beyond the data, such as a negative one before the first point."""
+    t = Table().with_columns('x', make_array(1e11, 2e12, 3e12), 'y', make_array(1, 2, 3))
+    plot = t.scatter('x', 'y')
+    ax = plot.ax
+    plt.gcf().canvas.draw()
+    low, high = ax.get_xlim()
+    assert low > -1e11 and high < 3.3e12
+    assert all(low <= tick <= high for tick in ax.get_xticks())
+    assert all(label.get_rotation() == 90 for label in ax.get_xticklabels())
