@@ -4358,6 +4358,13 @@ _HATCHES = ["", "//", "..", "\\\\", "xx", "oo", "--", "++"]
 _LINESTYLES = ["-", "--", ":", "-."]
 
 
+def _tint(color, white=0.55):
+    """A light tint of an (r, g, b) color: that share of the way to white."""
+    if color is None:
+        return None
+    return tuple(c + (1 - c) * white for c in color)
+
+
 def _distinguish(ax):
     """Make each series in a chart differ by hatching, line style, or marker, not only by color.
 
@@ -4396,9 +4403,14 @@ def _distinguish(ax):
         groups = []
     for i, group in enumerate(groups):
         hatch = _HATCHES[i % len(_HATCHES)]
+        tint = _tint(color_of(group[0]))
         for artist in group + matching_handles(group[0]):
             artist.set_hatch(hatch)
-            artist.set_edgecolor("0.25")
+            # The hatch is a light tint of the bar's own color, and the outline white, so that
+            # overlapping bars, as in a histogram of several groups, stay clean.
+            artist.set_edgecolor("white")
+            if tint is not None and hasattr(artist, "set_hatchcolor"):
+                artist.set_hatchcolor(tint)
     if len(ax.lines) > 1:
         for i, line in enumerate(ax.lines):
             style = _LINESTYLES[i % len(_LINESTYLES)]

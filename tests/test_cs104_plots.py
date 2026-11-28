@@ -496,3 +496,15 @@ def test_long_x_labels_turn_vertical_without_widening_the_axis():
     assert low > -1e11 and high < 3.3e12
     assert all(low <= tick <= high for tick in ax.get_xticks())
     assert all(label.get_rotation() == 90 for label in ax.get_xticklabels())
+
+
+def test_hatching_is_a_light_tint_with_white_outlines(grouped):
+    """Hatches are drawn in a tint of each bar's own color, with white outlines, so overlaps stay clean."""
+    from matplotlib.colors import to_rgb
+    p = grouped.hist("x", group="g")
+    for patch in p.ax.patches:
+        if patch.get_hatch():
+            face = np.array(to_rgb(patch.get_facecolor()))
+            hatch = np.array(to_rgb(patch.get_hatchcolor()))
+            assert (hatch >= face - 1e-6).all() and (hatch > face + 0.05).any()  # lighter, same hue
+            assert to_rgb(patch.get_edgecolor()) == (1, 1, 1)
