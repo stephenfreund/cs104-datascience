@@ -31,6 +31,10 @@ import datascience.predicates as _predicates
 
 import seaborn
 
+# Set numpy printoptions to legacy to get around error terms, as described in
+# https://github.com/data-8/datascience/issues/491
+np.set_printoptions(legacy='1.13')
+
 
 def set_global_theme():
     seaborn.set_theme(palette='tab10')
