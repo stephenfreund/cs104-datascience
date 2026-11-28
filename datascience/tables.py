@@ -3317,7 +3317,7 @@ class Table(collections.abc.MutableMapping):
         'yscale'
     ]
     
-    def split(self, keys_lists, kwargs):
+    def _split_kwargs(self, keys_lists, kwargs):
         """
         Take a list containing lists of keys and a set of kwargs. It 
         returns a list of kwargs, divided by the given keys.  The last
@@ -3453,7 +3453,7 @@ class Table(collections.abc.MutableMapping):
             ax.get_figure().set_tight_layout(True)
         ax.clear()
         
-        axis_options, plot_options = self.split([self.axis_properties], all_kwargs)
+        axis_options, plot_options = self._split_kwargs([self.axis_properties], all_kwargs)
         
         ax.set(**axis_options)
         
