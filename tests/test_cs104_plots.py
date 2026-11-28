@@ -172,14 +172,12 @@ def test_set_xticks(prices):
     assert list(p.get_xticks()) == [0, 5]
 
 
-@pytest.mark.xfail(strict=True, reason="Bug in the fork: Plot.set calls ax.set(property, v); Axes.set takes keywords only")
 def test_set_by_property_name(prices):
     p = prices.plot("days", "price")
     assert p.set("title", "By name") is p
     assert p.get_title() == "By name"
 
 
-@pytest.mark.xfail(strict=True, reason="Bug in the fork: Plot.set builds the ValueError but never raises it")
 def test_set_unknown_property_raises(prices):
     p = prices.plot("days", "price")
     with pytest.raises(ValueError):

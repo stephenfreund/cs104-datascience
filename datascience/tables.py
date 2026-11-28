@@ -4524,10 +4524,10 @@ class Plot(DisplayObject):
             'yscale'
         """
         if property in Table.axis_properties:
-            self.ax.set(property, v)
+            self.ax.set(**{property: v})
             return self
         else:
-            ValueError(f"Can only set these properties for plots: {Table.axis_properties}")
+            raise ValueError(f"Can only set these properties for plots: {Table.axis_properties}")
             
     def set_title(self, title):
         """
