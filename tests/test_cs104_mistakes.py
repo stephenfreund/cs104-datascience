@@ -254,6 +254,9 @@ def test_a_column_needs_a_value_for_each_row(penguins, method):
     with pytest.raises(LibraryError) as error:
         getattr(penguins, method)('year', make_array(2007, 2008))
     assert str(error.value) == "Column 'year' has 2 values, but this table has 4 rows. They need to match."
+    with pytest.raises(LibraryError) as error:
+        getattr(penguins, method)('year', make_array(2007))
+    assert str(error.value) == "Column 'year' has 1 value, but this table has 4 rows. They need to match."
 
 
 def test_the_ways_of_adding_columns_still_work(penguins):
@@ -352,6 +355,8 @@ def test_apply_with_the_wrong_number_of_columns(penguins):
 
     with pytest.raises(LibraryError, match=r"double takes 1 value, but you named 2 columns: 'body_mass', 'island'\."):
         penguins.apply(double, 'body_mass', 'island')
+    with pytest.raises(LibraryError, match=r"^The function takes 1 value, but you named 2 columns"):
+        penguins.apply(lambda x: x, 'body_mass', 'island')
 
 
 def test_apply_still_works(penguins):

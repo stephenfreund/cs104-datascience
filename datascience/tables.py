@@ -559,7 +559,7 @@ class Table(collections.abc.MutableMapping):
         >>> t.apply(lambda x: x - 1, 'count', 'points')
         Traceback (most recent call last):
             ...
-        datascience.errors.LibraryError: <lambda> takes 1 value, but you named 2 columns: 'count', 'points'. Name one column for each value it takes, in the same order.
+        datascience.errors.LibraryError: The function takes 1 value, but you named 2 columns: 'count', 'points'. Name one column for each value it takes, in the same order.
         >>> t.apply(lambda x: x - 1, 'counts')
         Traceback (most recent call last):
             ...
@@ -2549,7 +2549,7 @@ class Table(collections.abc.MutableMapping):
         >>> alphabet.with_column('bad_col', make_array(1))
         Traceback (most recent call last):
             ...
-        datascience.errors.LibraryError: Column 'bad_col' has 1 values, but this table has 2 rows. They need to match.
+        datascience.errors.LibraryError: Column 'bad_col' has 1 value, but this table has 2 rows. They need to match.
         """
         # Ensure that if with_column is called instead of with_columns;
         # no error is raised.
@@ -2622,7 +2622,7 @@ class Table(collections.abc.MutableMapping):
         >>> players.with_columns('salaries', make_array('$600,000'))
         Traceback (most recent call last):
             ...
-        datascience.errors.LibraryError: Column 'salaries' has 1 values, but this table has 2 rows. They need to match.
+        datascience.errors.LibraryError: Column 'salaries' has 1 value, but this table has 2 rows. They need to match.
         """
         if not isinstance(self, Table):
             raise TypeError('Use Table().with_columns() to create a new table, \
@@ -4168,7 +4168,8 @@ def _check_new_column(table, label, values, method):
 
 def _column_length_error(label, count, rows):
     return _errors._error(
-        f"Column '{label}' has {count} values, but this table has {rows} rows. They need to match.",
+        f"Column '{label}' has {count} value{'s' if count != 1 else ''}, but this table has {rows} rows. "
+        "They need to match.",
         ValueError)
 
 
@@ -4196,7 +4197,9 @@ def _check_takes(function, labels):
     """Explain a function given a different number of columns than it takes values."""
     takes, count = _takes(function), len(labels)
     if takes is not None and not takes[0] <= count <= takes[1]:
-        name = getattr(function, "__name__", "your function")
+        name = getattr(function, "__name__", None)
+        if not name or name == "<lambda>":
+            name = "The function"
         raise _errors._error(
             f"{name} takes {takes[0]} value{'s' if takes[0] != 1 else ''}, but you named "
             f"{count} column{'s' if count != 1 else ''}: "
