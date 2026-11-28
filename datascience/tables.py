@@ -1450,17 +1450,27 @@ class Table(collections.abc.MutableMapping):
         Color | Shape | Amount | Price
         """
         column = self._get_column(column_or_label)
-        if other is not None:
-            assert callable(value_or_predicate), "Predicate required for 3-arg where"
-            predicate = value_or_predicate
-            other = self._get_column(other)
-            column = [predicate(y)(x) for x, y in zip(column, other)]
-        elif value_or_predicate is not None:
-            if not callable(value_or_predicate):
-                predicate = _predicates.are.equal_to(value_or_predicate)
-            else:
+        label = column_or_label if isinstance(column_or_label, str) else None
+        try:
+            if other is not None:
+                assert callable(value_or_predicate), "Predicate required for 3-arg where"
                 predicate = value_or_predicate
-            column = [predicate(x) for x in column]
+                other = self._get_column(other)
+                column = [predicate(y)(x) for x, y in zip(column, other)]
+            elif value_or_predicate is not None:
+                if not callable(value_or_predicate):
+                    if label is not None:
+                        _check_can_match(label, column, value_or_predicate)
+                    predicate = _predicates.are.equal_to(value_or_predicate)
+                else:
+                    predicate = value_or_predicate
+                column = [predicate(x) for x in column]
+        except TypeError:
+            if label is None:
+                raise
+            raise _errors._error(
+                f"Column '{label}' can't be compared with that. Check whether it holds numbers or "
+                "text, and that your test uses the same kind.", TypeError) from None
         return self.take(np.nonzero(column)[0])
 
     def sort(self, column_or_label, descending=False, distinct=False):
@@ -4086,6 +4096,43 @@ class Table(collections.abc.MutableMapping):
 
             """
             return '{0}({1})'.format(type(self).__name__, repr(self._table))
+
+
+def _check_can_match(label, values, value):
+    """Catch a where that can never match: the wrong kind of value, or the wrong capitals.
+
+    Each is a quiet mistake: a warning, or an error after set_mistakes('raise').
+    """
+    if isinstance(value, (bool, np.bool_)):
+        return
+    values = np.asarray(values)
+    kind = values.dtype.kind
+    # where -> _check_can_match -> _mistake -> warnings.warn: point at the caller of where.
+    level = 4
+    if isinstance(value, str):
+        if kind in "iuf":
+            try:
+                float(value)
+                fix = f" Write the number without quotes: where('{label}', {value})."
+            except ValueError:
+                fix = " No row can match."
+            _errors._mistake(f"Column '{label}' holds numbers, but '{value}' is text.{fix}", level)
+        # A single character is a letter or a mark, where 'J' and 'j' are different on purpose.
+        elif kind == "U" and len(value) > 1 and value not in values:
+            def plain(text):
+                return "".join(str(text).lower().split())
+
+            for candidate in np.unique(values):
+                if plain(candidate) == plain(value):
+                    _errors._mistake(
+                        f"No row has {label} '{value}'. Did you mean '{candidate}'? "
+                        "Capital letters and spaces matter. (If you do mean "
+                        f"'{value}', use are.equal_to('{value}').)", level)
+                    return
+    elif isinstance(value, (int, float, np.number)) and kind == "U":
+        _errors._mistake(
+            f"Column '{label}' holds text, but {value} is a number. "
+            f"Write it in quotes: where('{label}', '{value}').", level)
 
 
 class _Count(int):

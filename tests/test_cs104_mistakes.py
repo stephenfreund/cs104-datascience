@@ -159,3 +159,63 @@ def test_num_rows_is_still_a_number(penguins):
     assert repr(rows) == "4" and str(rows) == "4"
     assert type(pickle.loads(pickle.dumps(rows))) is int
     assert copy.deepcopy(rows) == 4
+
+
+# ---------------------------------------------------------------- a where that can't match
+
+
+WHERE_MISTAKES = [
+    (lambda t: t.where('species', 'adelie'),
+     "No row has species 'adelie'. Did you mean 'Adelie'? Capital letters and spaces matter. "
+     "(If you do mean 'adelie', use are.equal_to('adelie').)"),
+    (lambda t: t.where('island', 'torger sen'),
+     "No row has island 'torger sen'. Did you mean 'Torgersen'? Capital letters and spaces matter. "
+     "(If you do mean 'torger sen', use are.equal_to('torger sen').)"),
+    (lambda t: t.where('body_mass', '3750'),
+     "Column 'body_mass' holds numbers, but '3750' is text. Write the number without quotes: "
+     "where('body_mass', 3750)."),
+    (lambda t: t.where('body_mass', 'heavy'),
+     "Column 'body_mass' holds numbers, but 'heavy' is text. No row can match."),
+    (lambda t: t.where('species', 3),
+     "Column 'species' holds text, but 3 is a number. Write it in quotes: where('species', '3')."),
+]
+
+
+@pytest.mark.parametrize('mistake,message', WHERE_MISTAKES)
+def test_a_where_that_cannot_match_warns_and_returns_no_rows(penguins, mistake, message):
+    with pytest.warns(LibraryWarning) as caught:
+        result = mistake(penguins)
+    assert [str(w.message) for w in caught] == [message]
+    assert caught[0].filename == __file__  # points at the line that called where
+    assert result.num_rows == 0 and result.labels == penguins.labels
+
+
+@pytest.mark.parametrize('mistake,message', WHERE_MISTAKES)
+def test_a_where_that_cannot_match_raises_when_asked(penguins, mistake, message):
+    set_mistakes('raise')
+    with pytest.raises(LibraryError) as error:
+        mistake(penguins)
+    assert str(error.value) == message
+
+
+def test_a_where_that_can_match_is_quiet(penguins):
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        assert penguins.where('species', 'Adelie').num_rows == 2
+        assert penguins.where('body_mass', 3750).num_rows == 1
+        assert penguins.where('species', 'Emperor').num_rows == 0  # an honest empty answer
+        assert penguins.where('body_mass', 1).num_rows == 0
+        assert penguins.where('species', are.equal_to('adelie')).num_rows == 0
+        assert penguins.where(penguins.column('body_mass') > 3700).num_rows == 3
+        letters = Table().with_columns('next', make_array('j', 'a'))
+        assert letters.where('next', 'J').num_rows == 0  # one letter: capitals are on purpose
+
+
+def test_a_test_of_the_wrong_kind(penguins):
+    with pytest.raises(LibraryError) as error:
+        penguins.where('body_mass', are.above('a'))
+    assert str(error.value) == ("Column 'body_mass' can't be compared with that. Check whether it "
+                                "holds numbers or text, and that your test uses the same kind.")
+    assert isinstance(error.value, TypeError)
