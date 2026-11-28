@@ -59,6 +59,9 @@ Once a year, in early summer:
   `default_hist_options`. Upstream's later contrast fix to `chart_colors` (`60d8505c`) does not
   apply.
 - **`boxplot` passes `tick_labels`**, since matplotlib 3.11 removed `labels`.
+- **Not color alone** (`_distinguish`, from thinkai): when `plot`, `barh`, `scatter`, or `hist`
+  draws several series, each also differs by line style, hatching, or marker, legend included.
+  Charts of one series, and `hist`'s shading, are unchanged.
 - Tested in `tests/test_cs104_plots.py`.
 
 ### Table

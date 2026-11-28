@@ -443,3 +443,43 @@ def test_replace(messy):
     replaced = messy.replace("count", "two", "2")
     assert list(replaced.column("count")) == ["1", "2", "3", "nan", "5"]
     assert list(messy.column("count")) == ["1", "two", "3", "nan", "5"]  # a copy
+
+
+# ---------------------------------------------------------------- not color alone
+
+
+@pytest.fixture
+def grouped():
+    return Table().with_columns(
+        "x", make_array(1.0, 2, 3, 4, 5, 6), "y", make_array(1.0, 2, 1, 2, 1, 2),
+        "z", make_array(2.0, 1, 2, 1, 2, 1), "g", make_array("a", "a", "a", "b", "b", "b"))
+
+
+def test_grouped_histograms_differ_by_hatching(grouped):
+    p = grouped.hist("x", group="g")
+    hatches = {patch.get_hatch() for patch in p.ax.patches}
+    assert len(hatches) == 2
+    assert {handle.get_hatch() for handle in p.ax.get_legend().legend_handles} == hatches
+
+
+def test_grouped_points_differ_by_marker(grouped):
+    p = grouped.scatter("x", "y", group="g")
+    shapes = [collection.get_paths()[0].vertices.shape for collection in p.ax.collections]
+    assert shapes[0] != shapes[1]
+
+
+def test_several_lines_differ_by_style(grouped):
+    p = grouped.select("x", "y", "z").plot("x")
+    assert len({line.get_linestyle() for line in p.ax.lines}) == 2
+
+
+def test_several_bars_differ_by_hatching(grouped):
+    p = Table().with_columns("k", make_array("a", "b"), "u", make_array(1, 2), "v", make_array(3, 4)).barh("k")
+    assert len({patch.get_hatch() for patch in p.ax.patches}) == 2
+
+
+def test_one_series_is_left_as_it_was(grouped):
+    assert {patch.get_hatch() for patch in grouped.hist("x").ax.patches} == {None}
+    assert [line.get_linestyle() for line in grouped.plot("x", "y").ax.lines] == ["-"]
+    shaded = grouped.hist("x", bins=make_array(0, 2, 4, 6), left_end=2, right_end=4)
+    assert {patch.get_hatch() for patch in shaded.ax.patches} == {None}  # the shading too

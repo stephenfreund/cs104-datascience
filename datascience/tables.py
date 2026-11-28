@@ -3460,6 +3460,7 @@ class Table(collections.abc.MutableMapping):
         
         if legend:
             self._complete_axes(ax, labels=y_labels)
+        _distinguish(ax)
         return Plot(ax)
 
 
@@ -3599,6 +3600,7 @@ class Table(collections.abc.MutableMapping):
  
         if legend:
             self._complete_axes(ax, labels=labels)
+        _distinguish(ax)
         return Plot(ax)
         
         
@@ -3746,6 +3748,7 @@ class Table(collections.abc.MutableMapping):
         _vertical_x(ax)                            
         if legend:
             self._complete_axes(ax, legend_title, legend_labels, legend_artists)
+        _distinguish(ax)
         return Plot(ax)
     
 
@@ -3917,6 +3920,8 @@ class Table(collections.abc.MutableMapping):
                 
         if legend:
             self._complete_axes(ax, legend_title, legend_labels[::-1])
+        if len(legend_labels) > 1:
+            _distinguish(ax)  # not the shading of left_end and right_end
         return Plot(ax)
 
     def _split_column_and_labels(self, column_or_label):
@@ -4346,6 +4351,66 @@ def _collected_label(collect, label):
         return label + ' ' + collect.__name__
     else:
         return label
+
+# Several series in one chart differ by these too, not by color alone. From thinkai's _plot.py.
+_MARKERS = ["o", "s", "^", "D", "v", "P", "X", "*", "<", ">"]
+_HATCHES = ["", "//", "..", "\\\\", "xx", "oo", "--", "++"]
+_LINESTYLES = ["-", "--", ":", "-."]
+
+
+def _distinguish(ax):
+    """Make each series in a chart differ by hatching, line style, or marker, not only by color.
+
+    Legend entries are matched to their series by color, since the legend may list them in a
+    different order than they were drawn. Charts of one series are left as they are.
+    """
+    from matplotlib.colors import to_rgb
+    from matplotlib.markers import MarkerStyle
+
+    legend = ax.get_legend()
+    handles = list(legend.legend_handles) if legend is not None else []
+
+    def color_of(artist):
+        for getter in ("get_facecolor", "get_color"):
+            if hasattr(artist, getter):
+                value = np.asarray(getattr(artist, getter)(), dtype=object)
+                try:
+                    value = value[0] if value.ndim == 2 else value
+                    return tuple(np.round(to_rgb(tuple(value)), 2))
+                except (ValueError, TypeError, IndexError):
+                    continue
+        return None
+
+    def matching_handles(artist):
+        return [h for h in handles if color_of(h) is not None and color_of(h) == color_of(artist)]
+
+    def marker_path(i):
+        style = MarkerStyle(_MARKERS[i % len(_MARKERS)])
+        return style.get_path().transformed(style.get_transform())
+
+    if len(ax.containers) > 1:
+        groups = [list(container) for container in ax.containers]
+    elif len(ax.patches) > 1 and not ax.containers:
+        groups = [[patch] for patch in ax.patches]
+    else:
+        groups = []
+    for i, group in enumerate(groups):
+        hatch = _HATCHES[i % len(_HATCHES)]
+        for artist in group + matching_handles(group[0]):
+            artist.set_hatch(hatch)
+            artist.set_edgecolor("0.25")
+    if len(ax.lines) > 1:
+        for i, line in enumerate(ax.lines):
+            style = _LINESTYLES[i % len(_LINESTYLES)]
+            for artist in [line] + matching_handles(line):
+                artist.set_linestyle(style)
+    collections = [c for c in ax.collections if type(c).__name__ == "PathCollection"]
+    if len(collections) > 1:
+        for i, collection in enumerate(collections):
+            for artist in [collection] + matching_handles(collection):
+                if hasattr(artist, "set_paths"):
+                    artist.set_paths([marker_path(i)])
+
 
 def _vertical_x(axis, ticks=None, max_width=5):
     """Switch labels to vertical if they are long."""
