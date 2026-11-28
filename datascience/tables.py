@@ -4365,12 +4365,25 @@ def _tint(color, white=0.55):
     return tuple(c + (1 - c) * white for c in color)
 
 
+# Off for now (foundation plan, decision 65): charts tell series apart by color alone, as before.
+_distinguishing = {"on": False}
+
+
+def distinguish_series(on=True):
+    """Whether a chart of several series also tells them apart by line style, hatching, or marker,
+    not by color alone. Off unless turned on: datascience.tables.distinguish_series(True)."""
+    _distinguishing["on"] = bool(on)
+
+
 def _distinguish(ax):
-    """Make each series in a chart differ by hatching, line style, or marker, not only by color.
+    """Make each series in a chart differ by hatching, line style, or marker, not only by color,
+    when distinguish_series is on.
 
     Legend entries are matched to their series by color, since the legend may list them in a
     different order than they were drawn. Charts of one series are left as they are.
     """
+    if not _distinguishing["on"]:
+        return
     from matplotlib.colors import to_rgb
     from matplotlib.markers import MarkerStyle
 

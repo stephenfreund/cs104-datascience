@@ -455,6 +455,21 @@ def grouped():
         "z", make_array(2.0, 1, 2, 1, 2, 1), "g", make_array("a", "a", "a", "b", "b", "b"))
 
 
+@pytest.fixture
+def distinguishing():
+    """Charts tell series apart by more than color only when this is turned on (off for now)."""
+    from datascience import tables
+    tables.distinguish_series(True)
+    yield
+    tables.distinguish_series(False)
+
+
+def test_series_differ_by_color_alone_unless_turned_on(grouped):
+    assert {patch.get_hatch() for patch in grouped.hist("x", group="g").ax.patches} == {None}
+    assert [line.get_linestyle() for line in grouped.select("x", "y", "z").plot("x").ax.lines] == ["-", "-"]
+
+
+@pytest.mark.usefixtures("distinguishing")
 def test_grouped_histograms_differ_by_hatching(grouped):
     p = grouped.hist("x", group="g")
     hatches = {patch.get_hatch() for patch in p.ax.patches}
@@ -462,17 +477,20 @@ def test_grouped_histograms_differ_by_hatching(grouped):
     assert {handle.get_hatch() for handle in p.ax.get_legend().legend_handles} == hatches
 
 
+@pytest.mark.usefixtures("distinguishing")
 def test_grouped_points_differ_by_marker(grouped):
     p = grouped.scatter("x", "y", group="g")
     shapes = [collection.get_paths()[0].vertices.shape for collection in p.ax.collections]
     assert shapes[0] != shapes[1]
 
 
+@pytest.mark.usefixtures("distinguishing")
 def test_several_lines_differ_by_style(grouped):
     p = grouped.select("x", "y", "z").plot("x")
     assert len({line.get_linestyle() for line in p.ax.lines}) == 2
 
 
+@pytest.mark.usefixtures("distinguishing")
 def test_several_bars_differ_by_hatching(grouped):
     p = Table().with_columns("k", make_array("a", "b"), "u", make_array(1, 2), "v", make_array(3, 4)).barh("k")
     assert len({patch.get_hatch() for patch in p.ax.patches}) == 2
@@ -498,6 +516,7 @@ def test_long_x_labels_turn_vertical_without_widening_the_axis():
     assert all(label.get_rotation() == 90 for label in ax.get_xticklabels())
 
 
+@pytest.mark.usefixtures("distinguishing")
 def test_hatching_is_a_light_tint_with_white_outlines(grouped):
     """Hatches are drawn in a tint of each bar's own color, with white outlines, so overlaps stay clean."""
     from matplotlib.colors import to_rgb
