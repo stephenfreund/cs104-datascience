@@ -3,6 +3,7 @@ annotations on a Plot (line, interval, y_interval, dot, square), hist(unit=),
 fit_line on log scales, take_clean, take_messy, and replace."""
 
 import base64
+import io
 
 import matplotlib
 
@@ -45,6 +46,18 @@ def is_png_img(html):
     prefix = '<img src="data:image/png;base64,'
     assert html.startswith(prefix) and html.endswith('"/>')
     return base64.b64decode(html[len(prefix):-3]).startswith(b"\x89PNG")
+
+
+def png_size(html):
+    """The width and height in pixels of the PNG inside an <img> tag."""
+    png = base64.b64decode(html[len('<img src="data:image/png;base64,'):-3])
+    return int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+
+
+def png_size_of(figure):
+    buf = io.BytesIO()
+    figure.savefig(buf, format="png")
+    return png_size('<img src="data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode() + '"/>')
 
 
 # ---------------------------------------------------------------- Table methods return Plots
@@ -188,17 +201,10 @@ def test_plot_html_is_a_png(prices):
     assert is_png_img(prices.plot("days", "price")._repr_html_())
 
 
-@pytest.mark.xfail(strict=True, reason="Bug in the fork: Plot._repr_html_ saves the current figure, not its own")
 def test_plot_html_shows_its_own_figure(prices):
-    first = prices.plot("days", "price")
-    prices.plot("days", "projection")  # now the current figure
-    html = first._repr_html_()
-    shown = base64.b64decode(html[len('<img src="data:image/png;base64,'):-3])
-    first.ax.figure.tight_layout()
-    import io
-    buf = io.BytesIO()
-    first.ax.figure.savefig(buf, format="png")
-    assert shown == buf.getvalue()
+    first = prices.plot("days", "price", width=6, height=6)
+    prices.plot("days", "projection", width=3, height=2)  # now the current figure
+    assert png_size(first._repr_html_()) == png_size_of(first.ax.figure)
 
 
 # ---------------------------------------------------------------- Plot and Figure as contexts
@@ -240,6 +246,14 @@ def test_figure_html_is_a_png(prices):
         prices.plot("days", "price")
         prices.plot("days", "projection")
     assert is_png_img(fig._repr_html_())
+
+
+def test_figure_html_shows_its_own_figure(prices):
+    fig = Figure(1, 1, figsize=(6, 6))
+    with fig:
+        prices.plot("days", "price")
+    prices.plot("days", "projection", width=3, height=2)  # now the current figure
+    assert png_size(fig._repr_html_()) == png_size_of(fig.fig)
 
 
 # ---------------------------------------------------------------- annotations

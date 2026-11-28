@@ -4446,9 +4446,9 @@ class Figure(DisplayObject):
         pass
 
     def _repr_html_(self):
-        plt.tight_layout()
+        self.fig.tight_layout()
         buf = io.BytesIO()
-        plt.savefig(buf, format="png")
+        self.fig.savefig(buf, format="png")
         buf.seek(0)
         img_base64 = base64.b64encode(buf.getvalue()).decode("utf-8")
 
@@ -4479,9 +4479,9 @@ class Plot(DisplayObject):
         self.zorder = 30
     
     def _repr_html_(self):
-        plt.tight_layout()
+        self.ax.figure.tight_layout()
         buf = io.BytesIO()
-        plt.savefig(buf, format="png")
+        self.ax.figure.savefig(buf, format="png")
         buf.seek(0)
         img_base64 = base64.b64encode(buf.getvalue()).decode("utf-8")
 
