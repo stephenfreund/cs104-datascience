@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "datascience"
+dynamic = ["version"]
+description = "The CS104 fork of Berkeley's datascience library for introductory data science in Jupyter notebooks."
+readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+authors = [
+    { name = "John DeNero" }, { name = "David Culler" }, { name = "Alvin Wan" }, { name = "Sam Lau" },
+    { name = "Stephen Freund" }, { name = "Katie Keith" },
+]
+requires-python = ">=3.12"
+dependencies = [
+    "branca>=0.8.2",
+    "folium>=1.0.0",
+    "ipython>=9.19",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.1",
+    "scipy>=1.18.1",
+    "seaborn>=0.13.2",
+]
+
+[project.optional-dependencies]
+test = [
+    "bokeh",
+    "bokeh-sampledata",
+    "coverage",
+    "nbval>=0.11",
+    "pytest>=8",
+    "pytest-cov",
+    "pytest-mock",
+]
+
+[project.urls]
+Homepage = "https://github.com/stephenfreund/cs104-datascience"
+Upstream = "https://github.com/data-8/datascience"
+
+[tool.setuptools]
+packages = ["datascience"]
+
+[tool.setuptools.dynamic]
+version = { attr = "datascience.version.__version__" }
+
+[tool.setuptools.package-data]
+datascience = ["geodata/*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--nbval-lax"

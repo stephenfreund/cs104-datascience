@@ -35,34 +35,14 @@ You can unload the environment when done developing with:
     source deactivate
 
 ## Testing
-Currently, this project uses `pytest` for testing. To run the included tests:
-
-First, install additional requirements for testing into the active environment with:
-
-    pip install -r requirements-tests.txt
-    
-Then, install `datascience` locally with:
+This project uses `pytest` for testing, on Python 3.12 and 3.13. To run the included tests,
+install `datascience` locally with its test requirements:
 
     make install
 
 Then, run the tests:
 
     make test
-
-### Alternative testing method (experimental)
-You can also use `tox` for testing. `tox` can be used for testing the package against several python versions all at once. ou must ensure that the python versions you're testing against are available globally or in your virtual environment. Currently, [`tox.ini`](https://github.com/taylorgibson/datascience/blob/master/tox.ini#L7) is configured to test against 3.6, 3.7, and 3.8.
-
-To test using `tox`:
-
-First, install `tox`
-
-    pip install tox
-
-Then, run tests with:
-
-    tox
-
-**Note**: Testing with `tox` is currently experimental, and `tox` is not used in the Github action that runs on new commits and pull requests. Use at your own risk!
 
 ## Documentation
 Documentation is generated from the docstrings in the methods and is pushed online
@@ -104,8 +84,8 @@ Please do not ask for support on "how to get started" or
 
 ## Publishing
 
+The CS104 fork is not published to PyPI. Courses install it from GitHub, for example:
+
 ```
-python setup.py sdist
-python setup.py bdist_wheel
-twine upload dist/*
+pip install "datascience @ git+https://github.com/stephenfreund/cs104-datascience"
 ```
