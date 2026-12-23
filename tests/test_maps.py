@@ -541,3 +541,12 @@ def test_remove_nonexistent_zip_code_column():
     result = maps.get_coordinates(table, replace_columns=True)
     # Ensure that the "zip code" column is removed
     assert 'zip code' not in result.labels
+
+
+def test_numpy_whole_numbers_reach_folium_as_numbers():
+    """A column of whole numbers is numpy int64, which folium can't write as JSON. Here it is in
+    the coordinates and in a column map_table passes on to each marker."""
+    t = ds.Table().with_columns('lat', [42, 43], 'lon', [-73, -74], 'count', [8, 2])
+    circles = t.with_columns('colors', 'blue', 'areas', 1.0 * t.column('count'))
+    assert 'circleMarker' in ds.Circle.map_table(circles)._repr_html_()
+    assert 'marker' in ds.Marker.map_table(t)._repr_html_()

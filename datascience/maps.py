@@ -471,6 +471,18 @@ class _MapFeature(_FoliumWrapper, abc.ABC):
         """Add feature to Folium map object."""
 
 
+def _plain(value):
+    """Numpy numbers as Python numbers, inside tuples, lists and dicts too, since folium writes
+    marker settings as JSON and JSON has no numpy int64 (a table column of whole numbers)."""
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, (list, tuple)):
+        return type(value)(_plain(v) for v in value)
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    return value
+
+
 class Marker(_MapFeature):
     """A marker displayed with Folium's simple_marker method.
 
@@ -567,7 +579,7 @@ class Marker(_MapFeature):
         return type(self)(lat, lon, **attrs)
 
     def draw_on(self, folium_map):
-        folium.Marker(**self._folium_kwargs).add_to(folium_map)
+        folium.Marker(**_plain(self._folium_kwargs)).add_to(folium_map)
 
     @classmethod
     def _convert_point(cls, feature):
@@ -815,9 +827,9 @@ class Circle(Marker):
 
     def draw_on(self, folium_map, radius_in_meters=False):
         if radius_in_meters:
-            folium.Circle(**self._folium_kwargs).add_to(folium_map)
+            folium.Circle(**_plain(self._folium_kwargs)).add_to(folium_map)
         else:
-            folium.CircleMarker(**self._folium_kwargs).add_to(folium_map)
+            folium.CircleMarker(**_plain(self._folium_kwargs)).add_to(folium_map)
 
 
 class Region(_MapFeature):
